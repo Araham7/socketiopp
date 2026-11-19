@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.16)
+project(socketiopp VERSION 0.2.1 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+  set(SOCKETIOPP_TOP ON)
+else()
+  set(SOCKETIOPP_TOP OFF)
+endif()
+option(SOCKETIOPP_BUILD_TESTS "Build socketiopp tests (need node + socket.io-client)" ${SOCKETIOPP_TOP})
+option(SOCKETIOPP_BUILD_EXAMPLES "Build socketiopp examples" ${SOCKETIOPP_TOP})
+
+find_package(Drogon CONFIG REQUIRED)
+
+add_library(socketiopp src/socketio.cc)
+add_library(socketiopp::socketiopp ALIAS socketiopp)
+target_include_directories(socketiopp PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
+target_link_libraries(socketiopp PUBLIC Drogon::Drogon)
+target_compile_options(socketiopp PRIVATE -Wall -Wextra)
+
+if(SOCKETIOPP_BUILD_TESTS)
+  enable_testing()
+  add_executable(socketiopp_tests tests/test_socketiopp.cc)
+  target_link_libraries(socketiopp_tests PRIVATE socketiopp)
+  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/tests_node)
+  configure_file(tests/client.js ${CMAKE_CURRENT_BINARY_DIR}/tests_node/client.js COPYONLY)
+  add_test(NAME socketiopp_tests COMMAND socketiopp_tests WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+endif()
+
+if(SOCKETIOPP_BUILD_EXAMPLES)
+  add_executable(chat_server examples/chat_server.cc)
+  target_link_libraries(chat_server PRIVATE socketiopp)
+endif()
+
+include(GNUInstallDirs)
+install(TARGETS socketiopp EXPORT socketioppTargets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR} LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY include/socketio DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(EXPORT socketioppTargets NAMESPACE socketiopp:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/socketiopp)
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/socketioppConfig.cmake
+"include(CMakeFindDependencyMacro)\nif(NOT TARGET Drogon::Drogon)\n  find_dependency(Drogon)\nendif()\ninclude(\${CMAKE_CURRENT_LIST_DIR}/socketioppTargets.cmake)\n")
+include(CMakePackageConfigHelpers)
+write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/socketioppConfigVersion.cmake VERSION ${PROJECT_VERSION} COMPATIBILITY SameMinorVersion)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/socketioppConfig.cmake ${CMAKE_CURRENT_BINARY_DIR}/socketioppConfigVersion.cmake
+  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/socketiopp)
